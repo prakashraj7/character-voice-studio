@@ -1,0 +1,34 @@
+{
+  "title": "The Boy Who Cried Wolf",
+  "stats": {"scenes": 3, "shots": 17, "dialogue_lines": 13, "characters": 4, "warnings": 0},
+  "scenes": {"S01": "The first cry", "S02": "The second trick", "S03": "The real wolf"},
+  "characters": [
+    {"id": "theo", "name": "Theo", "role": "The shepherd boy, 10", "av": "🧒", "speaks": true,
+     "look": "Tousled chestnut-brown hair, freckles, big brown eyes; oversized mustard-yellow wool tunic with rolled sleeves, brown belt, olive trousers, worn leather boots; a wooden crook taller than he is.",
+     "pers": "Bored and mischievous, but not mean. A young boy’s voice; quick and cheeky, breaking when scared."},
+    {"id": "mara", "name": "Mara", "role": "The village elder, late 60s", "av": "👵", "speaks": true,
+     "look": "Warm brown skin, silver hair in a low bun, small round spectacles; deep-blue shawl over a cream dress.",
+     "pers": "Kind, firm and wise. Low, warm, unhurried."},
+    {"id": "ben", "name": "Ben", "role": "The blacksmith, 40s", "av": "🔨", "speaks": true,
+     "look": "Broad-shouldered, short black beard; brown leather apron, rolled sleeves; usually holding a hammer.",
+     "pers": "Strong and quick to help, short-tempered when fooled. Deep and gruff."},
+    {"id": "wolf", "name": "The wolf", "role": "At the forest’s edge", "av": "🐺", "speaks": false,
+     "look": "A lean grey wolf with amber eyes; natural, not monstrous.",
+     "pers": "No voice."}
+  ],
+  "lines": [
+    {"id": "S01_SH02", "ch": "theo", "text": "Nothing ever happens up here.", "emo": "Bored", "del": "bored sigh, flat"},
+    {"id": "S01_SH04", "ch": "theo", "text": "Wolf! Wolf! Help!", "emo": "Playful", "del": "fake panic, over-acted, loud"},
+    {"id": "S01_SH05", "ch": "ben", "text": "Hold on, boy, we’re coming!", "emo": "Alarm", "del": "alarmed, urgent, shouted"},
+    {"id": "S01_SH06", "ch": "theo", "text": "Got you! There’s no wolf!", "emo": "Delight vs. annoyance", "del": "delighted, cheeky, laughing"},
+    {"id": "S01_SH07", "ch": "mara", "text": "Lies cost us all, Theo. Don’t do it again.", "emo": "Disappointment", "del": "firm, disappointed, quiet"},
+    {"id": "S02_SH02", "ch": "theo", "text": "Wolf! The wolf is here!", "emo": "Playful", "del": "playful, louder than before"},
+    {"id": "S02_SH03", "ch": "ben", "text": "Again? It had better be real this time.", "emo": "Doubt", "del": "annoyed, doubtful, breathing hard"},
+    {"id": "S02_SH04", "ch": "ben", "text": "That’s the last time, Theo.", "emo": "Anger", "del": "angry, cold, final"},
+    {"id": "S03_SH01", "ch": "theo", "text": "Nothing ever happens up here.", "emo": "Bored", "del": "muttered, bored"},
+    {"id": "S03_SH03", "ch": "theo", "text": "Wolf! Please, this time it’s real!", "emo": "Panic, desperation", "del": "panicked, desperate, voice cracking"},
+    {"id": "S03_SH04", "ch": "ben", "text": "Not again. Back to work.", "emo": "Disbelief", "del": "dismissive, tired"},
+    {"id": "S03_SH05", "ch": "theo", "text": "Help! Somebody, help!", "emo": "Fear", "del": "shouting, breathless, breaking"},
+    {"id": "S03_SH06", "ch": "mara", "text": "Nobody believes a liar, even when he tells the truth.", "emo": "Regret, comfort", "del": "soft, gentle, sad"}
+  ]
+}

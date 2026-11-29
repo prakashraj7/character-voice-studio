@@ -1,0 +1,17 @@
+# Secrets and local state (never commit)
+.env
+.env.*
+!.env.example
+backend/.venv/
+backend/storage/
+__pycache__/
+*.pyc
+
+# Frontend build output
+node_modules/
+dist/
+
+# Local tooling
+.claude/
+.DS_Store
+character-voice-studio/typescript
