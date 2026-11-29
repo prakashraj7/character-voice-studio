@@ -8,7 +8,8 @@ from dotenv import load_dotenv
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR / ".env")
 
-STORAGE = BACKEND_DIR / "storage"
+# Local runs use backend/storage; the live Modal app points this at a persistent Volume.
+STORAGE = Path(os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage")))
 AUDIO_DIR = STORAGE / "audio"
 VOICE_DIR = STORAGE / "voices"
 PREVIEW_DIR = STORAGE / "previews"
@@ -28,6 +29,13 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "1"))
 # Lines generated in parallel on Modal.
 MAX_PARALLEL = int(os.getenv("MAX_PARALLEL", "3"))
+
+# Guards for a public link: a hard cap on total logged GPU spend, and GPU calls per visitor per 10 minutes.
+BUDGET_USD = float(os.getenv("BUDGET_USD", "3"))
+RATE_LIMIT_CALLS = int(os.getenv("RATE_LIMIT_CALLS", "40"))
+
+# Built React UI. When set (the live app), FastAPI serves it at "/".
+FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")
 
 # Modal GPU price in USD per second. Estimates: check https://modal.com/pricing and update.
 # Keys are matched against torch's device name: an A10G reports itself as "NVIDIA A10".

@@ -8,15 +8,17 @@ import io
 import json
 import time
 import zipfile
+from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import db, voice
-from .config import MAX_RETRIES, MODAL_APP, OPENAI_API_KEY, PREVIEW_DIR, STORAGE, UPLOAD_DIR, VOICE_DIR
+from .config import (BUDGET_USD, FRONTEND_DIST, MAX_RETRIES, MODAL_APP, OPENAI_API_KEY, PREVIEW_DIR,
+                     RATE_LIMIT_CALLS, STORAGE, UPLOAD_DIR, VOICE_DIR)
 from .emotions import emotion_names, normalize
 
 app = FastAPI(title="Character Voice Studio")
@@ -93,11 +95,36 @@ def get_char(char_id):
     return c
 
 
+# ---------- spend guards (the live link is public) ----------
+
+_calls: dict[str, deque] = defaultdict(deque)
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
+def _guard(request: Request, n: int = 1):
+    """Refuse GPU work once the budget is spent, or when one visitor sends too many calls."""
+    spent = db.row("SELECT COALESCE(SUM(usd),0) AS usd FROM costs")["usd"]
+    if spent + 0.002 * n > BUDGET_USD:
+        raise HTTPException(402, f"The demo budget of ${BUDGET_USD:.2f} is used up, so new generations are paused. "
+                                 "Existing lines can still be played, approved and exported.")
+    q, now = _calls[_client_ip(request)], time.time()
+    while q and q[0] < now - 600:
+        q.popleft()
+    if len(q) + n > RATE_LIMIT_CALLS:
+        raise HTTPException(429, "Too many generations from you in the last 10 minutes. Please wait a few minutes.")
+    q.extend([now] * n)
+
+
 # ---------- project ----------
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "modal_app": MODAL_APP, "openai_key_set": bool(OPENAI_API_KEY), "max_retries": MAX_RETRIES}
+    return {"ok": True, "modal_app": MODAL_APP, "openai_key_set": bool(OPENAI_API_KEY), "max_retries": MAX_RETRIES,
+            "budget_usd": BUDGET_USD}
 
 
 @app.get("/api/state")
@@ -208,8 +235,9 @@ def approve_voice(char_id: str, body: VoiceIn):
 
 
 @app.post("/api/voices/{char_id}/preview")
-def preview_voice(char_id: str, body: VoiceIn):
+def preview_voice(char_id: str, body: VoiceIn, request: Request):
     """Speak a short hello in the chosen voice. Runs on Modal, so it is logged as a cost."""
+    _guard(request)
     ch = dict(get_char(char_id))
     ch.update(voice_mode=body.m, preset=body.pre or ch["preset"])
     try:
@@ -244,12 +272,13 @@ def list_lines():
 
 
 @app.post("/api/lines/{line_id}/generate")
-def generate(line_id: str, body: dict | None = None):
+def generate(line_id: str, request: Request, body: dict | None = None):
     """Generate (or regenerate) one line, optionally with a new emotion and delivery."""
     _voices_ready()
     l = get_line(line_id)
     if l["status"] == "gen":
         raise HTTPException(409, "Already generating")
+    _guard(request)
     body = body or {}
     with db.tx() as c:
         if body.get("norm"):
@@ -261,10 +290,12 @@ def generate(line_id: str, body: dict | None = None):
 
 
 @app.post("/api/generate-all")
-def generate_all():
+def generate_all(request: Request):
     """Only lines with no current audio (new, edited or failed). Approved takes are never regenerated."""
     _voices_ready()
     todo = [l["id"] for l in db.rows("SELECT id FROM lines WHERE status IN ('idle','error') ORDER BY ord")]
+    if todo:
+        _guard(request, len(todo))
     for line_id in todo:
         _start(line_id)
     return {"started": todo, "lines": lines_all()}
@@ -334,3 +365,8 @@ def export():
         z.writestr("costs.csv", out.getvalue())
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": 'attachment; filename="track3-voice-lines.zip"'})
+
+
+# The live app serves the built React UI from the same address. Mounted last so /api routes win.
+if FRONTEND_DIST and Path(FRONTEND_DIST).is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="ui")

@@ -2,6 +2,9 @@
 
 Track 3 (Voice) of the Gyan Builds AI Matrix "Script to Screen" hackathon. It takes an approved Shot Planner, casts a voice for each character, generates every dialogue line in its directed emotion with **Chatterbox on Modal**, lets a person approve or regenerate single lines, logs the cost of every call, and exports the approved MP3s for Track 4.
 
+**Live app:** https://kalaivananramesh1016--character-voice-studio-web-web-ui.us-east.modal.run
+(The first visit after a quiet spell takes a few seconds to wake up. The first voice generation can take up to a minute while a GPU starts.)
+
 ```
 React UI (Vite, :5173) ──/api──▶ FastAPI + SQLite (:8000) ──▶ Modal: Chatterbox on L4/A10G GPU
                                         │
@@ -55,6 +58,19 @@ Test Chatterbox alone, without the UI:
 cd backend && .venv/bin/modal run modal_app/voice_app.py --text "Wolf! Please, this time it's real!" --emotion panicked
 ```
 
+## Deploy the live app
+
+The UI and the backend run together on one small Modal CPU container. Data lives on the `voice-studio-data` Volume.
+
+```bash
+cd character-voice-studio && npm run build
+cd ../backend && .venv/bin/modal deploy modal_app/web_app.py
+```
+
+Because the link is public, two guards protect the credit (set in `modal_app/web_app.py`):
+- `BUDGET_USD` (default $3): once logged GPU spend reaches it, new generations stop with a clear message.
+- `RATE_LIMIT_CALLS` (default 40): the most GPU calls one visitor can make in 10 minutes.
+
 ## Workflow
 
 1. **Upload**: load the Shot Planner.
@@ -77,6 +93,7 @@ Chatterbox has no text "style" prompt, so each emotion maps to `exaggeration` (i
 ## Layout
 
 - `backend/modal_app/voice_app.py`: Chatterbox on Modal, with emotion settings.
+- `backend/modal_app/web_app.py`: the live app (UI + API) on Modal.
 - `backend/app/main.py`: the API. `voice.py` handles jobs and Modal calls, `db.py` handles SQLite, `emotions.py` maps emotions to settings.
 - `backend/app/sample_planner.json`: the parsed sample planner.
 - `backend/samples/voices/presets/`: put `kid.wav`, `eld.wav`, `smi.wav` and `nar.wav` here to give presets real voices.
