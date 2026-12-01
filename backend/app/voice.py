@@ -37,10 +37,10 @@ def reference_for(char: dict) -> tuple[bytes | None, str]:
     return None, "built-in Chatterbox voice"
 
 
-def synthesize(text: str, norm: str, delivery: str, char: dict) -> dict:
+def synthesize(text: str, norm: str, delivery: str, char: dict, ex: float | None = None, cfg: float | None = None) -> dict:
     """One line through Chatterbox, retried at most MAX_RETRIES times."""
     ref, ref_label = reference_for(char)
-    settings = settings_for(norm, delivery)
+    settings = settings_for(norm, delivery, ex, cfg)
     last_err = None
     for attempt in range(1, MAX_RETRIES + 2):
         try:
@@ -59,7 +59,7 @@ def generate_line(line_id: str):
     line = db.row("SELECT * FROM lines WHERE id = ?", (line_id,))
     char = db.row("SELECT * FROM characters WHERE id = ?", (line["ch"],))
     try:
-        r = synthesize(line["text"], line["norm"], line["del"], char)
+        r = synthesize(line["text"], line["norm"], line["del"], char, line["ex"], line["cfg"])
     except Exception as e:  # noqa: BLE001
         with db.tx() as c:
             c.execute("UPDATE lines SET status = 'error', error = ? WHERE id = ?", (str(e)[:300], line_id))

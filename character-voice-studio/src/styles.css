@@ -79,3 +79,7 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
 .err{color:var(--ben);font-weight:700;font-size:14px;margin:8px 0}
 .costs{display:flex;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin:-6px 0 14px}.costs b{color:var(--ink)}
 code{font-size:13px;background:var(--bg2);padding:1px 5px;border-radius:6px}
+.tune{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+@media(max-width:760px){.sliders{grid-template-columns:1fr}}
+.sl input[type=range]{width:100%;accent-color:var(--c,var(--ink))}.sl small{opacity:.7;font-weight:400}

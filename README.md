@@ -83,6 +83,8 @@ Because the link is public, two guards protect the credit (set in `modal_app/web
 
 Chatterbox has no text "style" prompt, so each emotion maps to `exaggeration` (intensity) and `cfg_weight` (pace) in `backend/modal_app/voice_app.py` (`EMOTION_SETTINGS`). Words in the delivery note such as "shouted", "voice cracking" or "soft" nudge those values (`backend/app/emotions.py`). Every take stores the exact settings it used.
 
+**Fine-tune:** in Dialogue → Regenerate, tick *Fine-tune* to set **Intensity** (exaggeration, 0.25–2.0) and **Pace** (cfg_weight, 0.2–1.0) yourself, the same ranges as the Chatterbox demo. These replace the emotion preset for that line. The `dramatic` emotion is a ready-made 1.75 / 0.85: high intensity with slow, deliberate pacing.
+
 ## Hackathon rules, as implemented
 
 - **Every model call is logged**: GPU seconds and estimated USD per call, per shot (`costs` table, `/api/costs`, `costs.csv`).

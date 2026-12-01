@@ -21,6 +21,7 @@ export default function App() {
   const [lines, setLines] = useState([]);
   const [voices, setVoices] = useState({});
   const [emotions, setEmotions] = useState([]);
+  const [tune, setTune] = useState({ settings: {}, ranges: {} }); // emotion presets + slider ranges
   const [costs, setCosts] = useState(null);
 
   const [toastState, setToastState] = useState({ text: '', show: false });
@@ -37,6 +38,7 @@ export default function App() {
     setLines(s.lines);
     setVoices(s.voices);
     setEmotions(s.emotions);
+    setTune({ settings: s.emotion_settings || {}, ranges: s.ranges || {} });
     setCosts(s.costs);
   }, []);
 
@@ -106,6 +108,7 @@ export default function App() {
         lines={lines}
         setLines={setLines}
         emotions={emotions}
+        tune={tune}
         costs={costs}
         setCosts={setCosts}
         toast={toast}

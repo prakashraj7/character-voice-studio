@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS costs (
 
 with _lock:
     _conn.executescript(SCHEMA)
+    # Fine-tune values per line (NULL = use the emotion preset).
+    for col in ("ex", "cfg"):
+        try:
+            _conn.execute(f"ALTER TABLE lines ADD COLUMN {col} REAL")
+        except sqlite3.OperationalError:
+            pass  # already there
+    _conn.commit()
 
 
 @contextmanager

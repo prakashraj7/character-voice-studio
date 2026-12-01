@@ -28,7 +28,17 @@ def normalize(label: str, fallback: str = "neutral") -> str:
     return k if k in EMOTION_SETTINGS else fallback
 
 
-def settings_for(norm: str, delivery: str = "") -> dict:
+# Same ranges as the Chatterbox demo.
+EXAG_RANGE = (0.25, 2.0)
+CFG_RANGE = (0.2, 1.0)
+
+
+def clamp(v: float, lo_hi: tuple[float, float]) -> float:
+    return round(min(lo_hi[1], max(lo_hi[0], float(v))), 2)
+
+
+def settings_for(norm: str, delivery: str = "", ex: float | None = None, cfg: float | None = None) -> dict:
+    """Emotion preset, nudged by the delivery note. Fine-tune values (ex, cfg) replace both when set."""
     s = dict(EMOTION_SETTINGS.get(norm, EMOTION_SETTINGS["neutral"]))
     d = (delivery or "").lower()
     if any(w in d for w in LOUDER):
@@ -37,8 +47,12 @@ def settings_for(norm: str, delivery: str = "") -> dict:
     if any(w in d for w in QUIETER):
         s["exaggeration"] -= 0.1
         s["cfg_weight"] += 0.05
-    s["exaggeration"] = round(min(1.2, max(0.25, s["exaggeration"])), 2)
-    s["cfg_weight"] = round(min(0.8, max(0.2, s["cfg_weight"])), 2)
+    if ex is not None:
+        s["exaggeration"] = ex
+    if cfg is not None:
+        s["cfg_weight"] = cfg
+    s["exaggeration"] = clamp(s["exaggeration"], EXAG_RANGE)
+    s["cfg_weight"] = clamp(s["cfg_weight"], CFG_RANGE)
     return s
 
 

@@ -4,7 +4,20 @@ import { api } from '../api';
 import { boom, playAudio, usd } from '../lib/audio';
 import ExportModal from './ExportModal';
 
-function DialogueRow({ l, char, color, emotions, playing, draft, setDraft, onGen, onPlay, onToggleOpen, onApprove }) {
+function Slider({ label, hint, value, range, onChange }) {
+  const [lo, hi] = range || [0, 2];
+  return (
+    <div className="sl">
+      <label className="f">
+        {label} <b>{Number(value).toFixed(2)}</b> <small>{hint}</small>
+      </label>
+      <input type="range" min={lo} max={hi} step="0.05" value={value} aria-label={label}
+        onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
+  );
+}
+
+function DialogueRow({ l, char, color, emotions, tune, playing, draft, setDraft, onGen, onPlay, onToggleOpen, onApprove }) {
   const t = l.take;
   const stale = l.st === 'idle' && l.ver > 0;
   return (
@@ -19,6 +32,7 @@ function DialogueRow({ l, char, color, emotions, playing, draft, setDraft, onGen
         </span>
         {l.ver > 0 && <span className="meta">v{l.ver}</span>}
         {stale && <span className="flag">audio is stale</span>}
+        {l.ex != null && <span className="meta">· fine-tuned</span>}
       </div>
       <q>{l.text}</q>
       <div className="meta">Delivery: {l.del}</div>
@@ -41,7 +55,8 @@ function DialogueRow({ l, char, color, emotions, playing, draft, setDraft, onGen
         )}
         {t && l.st !== 'gen' && (
           <span className="meta">
-            {t.duration_s}s audio · {t.gpu_s}s on {t.gpu?.replace('NVIDIA ', '')} · {usd(t.usd)}
+            {t.duration_s}s audio · intensity {t.exaggeration} · pace {t.cfg_weight} · {t.gpu_s}s on{' '}
+            {t.gpu?.replace('NVIDIA ', '')} · {usd(t.usd)}
             {t.attempts > 1 ? ` · ${t.attempts} attempts` : ''}
           </span>
         )}
@@ -51,7 +66,14 @@ function DialogueRow({ l, char, color, emotions, playing, draft, setDraft, onGen
         <div className="panel">
           <div>
             <label className="f">Emotion</label>
-            <select value={draft.norm} onChange={(e) => setDraft({ ...draft, norm: e.target.value })}>
+            <select
+              value={draft.norm}
+              onChange={(e) => {
+                const p = tune.settings[e.target.value] || {};
+                // A new emotion resets the sliders to its preset.
+                setDraft({ ...draft, norm: e.target.value, ex: p.exaggeration ?? draft.ex, cfg: p.cfg_weight ?? draft.cfg });
+              }}
+            >
               {emotions.map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -64,13 +86,27 @@ function DialogueRow({ l, char, color, emotions, playing, draft, setDraft, onGen
           <button className="pri" onClick={() => onGen(draft)}>
             Regenerate this line
           </button>
+          <div className="tune">
+            <label className="meta">
+              <input type="checkbox" checked={draft.fine} onChange={(e) => setDraft({ ...draft, fine: e.target.checked })} />{' '}
+              <b>Fine-tune</b>: set intensity and pace yourself (replaces the emotion preset and delivery nudge)
+            </label>
+            {draft.fine && (
+              <div className="sliders">
+                <Slider label="Intensity" hint="exaggeration: calm → dramatic" value={draft.ex}
+                  range={tune.ranges.exaggeration} onChange={(ex) => setDraft({ ...draft, ex })} />
+                <Slider label="Pace" hint="cfg_weight: fast, loose → slow, deliberate" value={draft.cfg}
+                  range={tune.ranges.cfg_weight} onChange={(cfg) => setDraft({ ...draft, cfg })} />
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-export default function Dialogue({ meta, chars, lines, setLines, emotions, costs, setCosts, toast }) {
+export default function Dialogue({ meta, chars, lines, setLines, emotions, tune, costs, setCosts, toast }) {
   const [playing, setPlaying] = useState(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [open, setOpen] = useState({}); // line id -> regenerate panel open
@@ -94,11 +130,26 @@ export default function Dialogue({ meta, chars, lines, setLines, emotions, costs
     return () => clearInterval(h);
   }, [generating]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Sliders start from the line's custom values, else the last take's, else the emotion preset.
+  const initDraft = (l) => {
+    const p = tune.settings[l.norm] || {};
+    return {
+      norm: l.norm,
+      del: l.del,
+      fine: l.ex != null,
+      ex: l.ex ?? l.take?.exaggeration ?? p.exaggeration ?? 0.5,
+      cfg: l.cfg ?? l.take?.cfg_weight ?? p.cfg_weight ?? 0.5,
+    };
+  };
+
   const replaceLine = (nl) => setLines((ls) => ls.map((l) => (l.id === nl.id ? nl : l)));
 
   const generate = async (l, draft) => {
     try {
-      replaceLine(await api.generate(l.id, draft ? { norm: draft.norm, del: draft.del } : {}));
+      const body = draft
+        ? { norm: draft.norm, del: draft.del, ex: draft.fine ? draft.ex : null, cfg: draft.fine ? draft.cfg : null }
+        : {};
+      replaceLine(await api.generate(l.id, body));
       setOpen((o) => ({ ...o, [l.id]: false }));
     } catch (e) {
       toast(e.message);
@@ -131,7 +182,7 @@ export default function Dialogue({ meta, chars, lines, setLines, emotions, costs
     });
 
   const toggleOpen = (l) => {
-    setDrafts((d) => ({ ...d, [l.id]: d[l.id] || { norm: l.norm, del: l.del } }));
+    setDrafts((d) => ({ ...d, [l.id]: d[l.id] || initDraft(l) }));
     setOpen((o) => ({ ...o, [l.id]: !o[l.id] }));
   };
 
@@ -189,8 +240,9 @@ export default function Dialogue({ meta, chars, lines, setLines, emotions, costs
               chars.findIndex((c) => c.id === l.ch)
             )}
             emotions={emotions}
+            tune={tune}
             playing={playing === l.id}
-            draft={drafts[l.id] || { norm: l.norm, del: l.del }}
+            draft={drafts[l.id] || initDraft(l)}
             setDraft={(d) => setDrafts((all) => ({ ...all, [l.id]: d }))}
             onGen={(draft) => generate(l, draft)}
             onPlay={() => play(l)}

@@ -51,6 +51,8 @@ EMOTION_SETTINGS = {
     "angry":        {"exaggeration": 0.75, "cfg_weight": 0.35},
     "afraid":       {"exaggeration": 0.85, "cfg_weight": 0.30},
     "panicked":     {"exaggeration": 0.95, "cfg_weight": 0.30},
+    # High intensity with slow, careful pacing: big pitch jumps and dramatic pauses.
+    "dramatic":     {"exaggeration": 1.75, "cfg_weight": 0.85},
 }
 
 

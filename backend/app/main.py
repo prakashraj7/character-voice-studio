@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from . import db, voice
 from .config import (BUDGET_USD, FRONTEND_DIST, MAX_RETRIES, MODAL_APP, OPENAI_API_KEY, PREVIEW_DIR,
                      RATE_LIMIT_CALLS, STORAGE, UPLOAD_DIR, VOICE_DIR)
-from .emotions import emotion_names, normalize
+from .emotions import CFG_RANGE, EXAG_RANGE, clamp, emotion_names, normalize, settings_for
 
 app = FastAPI(title="Character Voice Studio")
 app.mount("/audio", StaticFiles(directory=STORAGE / "audio"), name="audio")
@@ -36,6 +36,7 @@ def line_out(l: dict) -> dict:
     take = db.row("SELECT * FROM takes WHERE line_id = ? AND version = ?", (l["id"], l["ver"])) if l["ver"] else None
     return {
         "id": l["id"], "ch": l["ch"], "text": l["text"], "emo": l["emo"], "norm": l["norm"], "del": l["del"],
+        "ex": l["ex"], "cfg": l["cfg"],
         "st": l["status"], "ver": l["ver"], "app": bool(l["ver"]) and l["approved_ver"] == l["ver"],
         "error": l["error"],
         "audio": f"/{take['file']}" if take else None,
@@ -77,6 +78,8 @@ def state():
         "voices": {c["id"]: voice_out(c) for c in chars if c["speaks"]},
         "lines": lines_all(),
         "emotions": emotion_names(),
+        "emotion_settings": {k: settings_for(k) for k in emotion_names()},
+        "ranges": {"exaggeration": EXAG_RANGE, "cfg_weight": CFG_RANGE},
         "costs": costs_out(),
     }
 
@@ -177,7 +180,8 @@ def save_analysis(body: AnalysisIn):
             if old["text"] == ln.text and old["emo"] == ln.emo:
                 continue
             stale = old["status"] != "gen"
-            c.execute("UPDATE lines SET text=?, emo=?, norm=?" + (", status='idle'" if stale else "") + " WHERE id=?",
+            c.execute("UPDATE lines SET text=?, emo=?, norm=?" + (", ex=NULL, cfg=NULL" if old["emo"] != ln.emo else "")
+                      + (", status='idle'" if stale else "") + " WHERE id=?",
                       (ln.text, ln.emo, normalize(ln.emo, old["norm"]), ln.id))
     return state()
 
@@ -285,6 +289,10 @@ def generate(line_id: str, request: Request, body: dict | None = None):
             c.execute("UPDATE lines SET norm=? WHERE id=?", (normalize(body["norm"], l["norm"]), line_id))
         if body.get("del") is not None:
             c.execute("UPDATE lines SET del=? WHERE id=?", (body["del"], line_id))
+        if "ex" in body or "cfg" in body:  # Fine-tune: numbers set custom values, null goes back to the preset
+            ex, cfg = body.get("ex"), body.get("cfg")
+            c.execute("UPDATE lines SET ex=?, cfg=? WHERE id=?",
+                      (None if ex is None else clamp(ex, EXAG_RANGE), None if cfg is None else clamp(cfg, CFG_RANGE), line_id))
     _start(line_id)
     return line_out(get_line(line_id))
 
